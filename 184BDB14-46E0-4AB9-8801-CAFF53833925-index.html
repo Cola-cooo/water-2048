@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>水滴 2048</title>
+<meta name="claude:search" content="原版规则的 2048，画面是没有格子的水滴。滑动或按方向键，整排水滴流动，相同数字融合，形状会晃动变形。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eaf4fb;--ink:#234a63;--tank:#ffffffa6;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f2030;--ink:#dcf1ff;--tank:#ffffff10;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f2030;--ink:#dcf1ff;--tank:#ffffff10;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+main{width:min(94vw,460px);margin:auto;padding:14px 0;text-align:center}
+header{display:flex;justify-content:space-between;align-items:center}
+button{font:inherit;color:var(--ink);background:var(--tank);border:0;border-radius:99px;padding:8px 18px}
+canvas{width:100%;aspect-ratio:1;touch-action:none;margin:14px 0}
+</style>
+</head>
+<body>
+<main>
+<header><div id="score"></div><button id="new">重新开始</button></header>
+<canvas id="c"></canvas>
+<div id="msg" aria-live="polite">滑动屏幕或按方向键</div>
+</main>
+<script>
+const cv=document.getElementById("c"),g=cv.getContext("2d"),S=600,C=S/4,N=28;
+cv.width=cv.height=S;
+const HUE={2:192,4:170,8:140,16:52,32:30,64:8,128:342,256:312,512:278,1024:250,2048:40};
+let tiles=[],ghosts=[],score=0,won=false;
+const pos=i=>i*C+C/2,spring=v=>({x:v,v:0}),rnd=()=>Math.random()-.5;
+function make(r,c,val){const t={r,c,val,jx:rnd()*16,jy:rnd()*16,seed:Math.random()*9,pop:{x:.2,v:0},o:Array(N).fill(0),ov:Array(N).fill(0),pvx:0,pvy:0};t.lx=spring(pos(c)+t.jx);t.tx=spring(pos(c)+t.jx);t.ly=spring(pos(r)+t.jy);t.ty=spring(pos(r)+t.jy);return t}
+function spawn(){const free=[];for(let r=0;r<4;r++)for(let c=0;c<4;c++)if(!tiles.some(t=>t.r===r&&t.c===c))free.push([r,c]);if(free.length){const[r,c]=free[Math.random()*free.length|0];tiles.push(make(r,c,Math.random()<.9?2:4))}}
+function hud(){document.getElementById("score").textContent="得分 "+score}
+function say(t){document.getElementById("msg").textContent=t}
+function reset(){tiles=[];ghosts=[];score=0;won=false;spawn();spawn();hud();say("滑动屏幕或按方向键")}
+function absorb(a){const t=a.to;t.val=t.next;t.next=null;t.pop.v+=2.5;for(let i=0;i<N;i++)t.ov[i]+=Math.cos(i*6*Math.PI/N)*130}
+function move(dr,dc){
+  ghosts.forEach(absorb);ghosts=[];
+  let moved=false;const used=new Set();
+  for(const t of [...tiles].sort((a,b)=>(b.r*dr+b.c*dc)-(a.r*dr+a.c*dc))){
+    let r=t.r,c=t.c,hit=null;
+    while(true){const nr=r+dr,nc=c+dc;if(nr<0||nr>3||nc<0||nc>3)break;const o=tiles.find(q=>q!==t&&q.r===nr&&q.c===nc);if(o){if(o.val===t.val&&!used.has(o)){hit=o;r=nr;c=nc}break}r=nr;c=nc}
+    if(r===t.r&&c===t.c)continue;
+    moved=true;t.r=r;t.c=c;t.jx=rnd()*16;t.jy=rnd()*16;
+    if(hit){used.add(hit);hit.next=t.val*2;t.to=hit;t.jx=hit.jx;t.jy=hit.jy;tiles.splice(tiles.indexOf(t),1);ghosts.push(t);score+=t.val*2;if(t.val===1024&&!won){won=true;say("合出 2048 了！可以继续玩。")}}
+  }
+  if(!moved)return;
+  spawn();hud();
+  const val=(r,c)=>{const t=tiles.find(q=>q.r===r&&q.c===c);return t?(t.next||t.val):0};
+  let alive=false;
+  for(let r=0;r<4;r++)for(let c=0;c<4;c++){const v=val(r,c);if(!v||(c<3&&v===val(r,c+1))||(r<3&&v===val(r+1,c)))alive=true}
+  if(!alive)say("没有可走的步了，再来一局吧。")
+}
+function tick(s,to,k,d,h){s.v+=((to-s.x)*k-s.v*d)*h;s.x+=s.v*h}
+function update(t,h){
+  const X=pos(t.c)+t.jx,Y=pos(t.r)+t.jy;
+  tick(t.lx,X,230,21,h);tick(t.tx,X,85,11.5,h);tick(t.ly,Y,230,21,h);tick(t.ty,Y,85,11.5,h);tick(t.pop,1,170,9,h);
+  const vx=(t.lx.v+t.tx.v)/2,vy=(t.ly.v+t.ty.v)/2,o=t.o;
+  for(let i=0;i<N;i++){const a=i/N*Math.PI*2;t.ov[i]+=((o[(i+N-1)%N]+o[(i+1)%N]-2*o[i])*220-o[i]*55-t.ov[i]*2.6)*h-(Math.cos(a)*(vx-t.pvx)+Math.sin(a)*(vy-t.pvy))*.14}
+  for(let i=0;i<N;i++)o[i]=Math.max(-16,Math.min(16,o[i]+t.ov[i]*h));
+  t.pvx=vx;t.pvy=vy
+}
+function blob(t,time){
+  const x=(t.lx.x+t.tx.x)/2,y=(t.ly.x+t.ty.x)/2,sx=t.lx.x-t.tx.x,sy=t.ly.x-t.ty.x,len=Math.hypot(sx,sy),va=Math.atan2(sy,sx);
+  const R=Math.min(76,48+3*Math.log2(t.val))*t.pop.x,st=Math.min(.55,len/220);
+  const pts=t.o.map((o,i)=>{const a=i/N*Math.PI*2,wob=Math.sin(2*a+t.seed+time/900)*.07+Math.sin(3*a-t.seed*2+time/650)*.045;
+    const u=Math.cos(a-va)*(1+st),w=Math.sin(a-va)/(1+st*.6),r=R*(1+wob)+o;
+    return[x+r*(u*Math.cos(va)-w*Math.sin(va)),y+r*(u*Math.sin(va)+w*Math.cos(va))]});
+  const mid=i=>[(pts[i%N][0]+pts[(i+1)%N][0])/2,(pts[i%N][1]+pts[(i+1)%N][1])/2],p=new Path2D();
+  p.moveTo(...mid(N-1));pts.forEach((q,i)=>p.quadraticCurveTo(...q,...mid(i)));
+  const h=HUE[t.val]??220,f=g.createRadialGradient(x-R*.3,y-R*.4,R*.1,x,y,R*1.2);
+  f.addColorStop(0,`hsla(${h},100%,88%,.92)`);f.addColorStop(.65,`hsla(${h},88%,66%,.86)`);f.addColorStop(1,`hsla(${h},80%,50%,.94)`);
+  g.save();g.shadowColor=`hsla(${h},85%,50%,.5)`;g.shadowBlur=20;g.shadowOffsetY=8;g.fillStyle=f;g.fill(p);g.restore();
+  g.fillStyle="#ffffffc0";g.beginPath();g.ellipse(x-R*.34,y-R*.48,R*.22,R*.11,-.55,0,7);g.fill();
+  g.fillStyle=`hsl(${h},65%,22%)`;g.font=`800 ${t.val<100?52:t.val<1000?42:34}px ui-rounded,system-ui`;g.textAlign="center";g.textBaseline="middle";g.fillText(t.val,x,y+3)
+}
+let last=0;
+function frame(time){
+  const dt=Math.min(.033,(time-last)/1000);last=time;
+  for(let i=0;i<4;i++)[...tiles,...ghosts].forEach(t=>update(t,dt/4));
+  ghosts=ghosts.filter(a=>{if(Math.hypot(a.lx.x-pos(a.c)-a.jx,a.ly.x-pos(a.r)-a.jy)>10)return true;absorb(a);return false});
+  g.clearRect(0,0,S,S);g.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--tank");
+  g.beginPath();g.roundRect(0,0,S,S,90);g.fill();
+  ghosts.forEach(t=>blob(t,time));tiles.forEach(t=>blob(t,time));requestAnimationFrame(frame)
+}
+const KEY={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
+addEventListener("keydown",e=>{if(KEY[e.key]){e.preventDefault();move(...KEY[e.key])}});
+let at=null;
+cv.onpointerdown=e=>{at=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+cv.onpointerup=e=>{if(!at)return;const x=e.clientX-at[0],y=e.clientY-at[1];at=null;if(Math.max(Math.abs(x),Math.abs(y))<20)return;Math.abs(x)>Math.abs(y)?move(0,Math.sign(x)):move(Math.sign(y),0)};
+document.getElementById("new").onclick=e=>{reset();e.target.blur()};
+reset();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
