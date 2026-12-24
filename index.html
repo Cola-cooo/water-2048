@@ -43,39 +43,14 @@ function tone(f,f2,d,v,type,at){if(!soundOn)return;ensureAudio();if(!AC)return;
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);
  o.connect(g);g.connect(_master);o.start(t);o.stop(t+d+.05)}
 function sfx(name,val){if(!soundOn)return;
- if(name==="slide"){tone(180,90,.18,.10,"sine");tone(320,160,.14,.05,"triangle")}
- else if(name==="merge"){const lv=Math.min(10,Math.log2(val||4)-1),f=262*Math.pow(1.122,lv);
-   tone(f*1.6,f,.22,.22,"sine");tone(f*2,f*1.2,.16,.08,"triangle",.02)}
- else if(name==="spawn"){tone(520,340,.10,.06,"sine")}
- else if(name==="win"){ [523,659,784].forEach((f,i)=>tone(f,f,.35,.16,"triangle",i*.12)) }
- else if(name==="over"){tone(330,196,.5,.14,"sine");tone(247,165,.6,.10,"triangle",.15)}
- else if(name==="reset"){tone(392,523,.16,.10,"triangle")}}
-document.getElementById("snd").onclick=e=>{soundOn=!soundOn;e.target.textContent=soundOn?"🔊":"🔇";if(soundOn)sfx("spawn");e.target.blur()};
-
-const pos=i=>i*C+C/2,spring=v=>({x:v,v:0}),rnd=()=>Math.random()-.5;
-function make(r,c,val){const t={r,c,val,jx:rnd()*16,jy:rnd()*16,seed:Math.random()*9,pop:{x:.2,v:0},o:Array(N).fill(0),ov:Array(N).fill(0),pvx:0,pvy:0};t.lx=spring(pos(c)+t.jx);t.tx=spring(pos(c)+t.jx);t.ly=spring(pos(r)+t.jy);t.ty=spring(pos(r)+t.jy);return t}
-function spawn(){const free=[];for(let r=0;r<4;r++)for(let c=0;c<4;c++)if(!tiles.some(t=>t.r===r&&t.c===c))free.push([r,c]);if(free.length){const[r,c]=free[Math.random()*free.length|0];tiles.push(make(r,c,Math.random()<.9?2:4))}}
-function hud(){document.getElementById("score").textContent="得分 "+score}
-function say(t){document.getElementById("msg").textContent=t}
-function reset(){tiles=[];ghosts=[];score=0;won=false;spawn();spawn();hud();say("滑动屏幕")}
-function absorb(a){const t=a.to;t.val=t.next;t.next=null;t.pop.v+=2.5;for(let i=0;i<N;i++)t.ov[i]+=Math.cos(i*6*Math.PI/N)*130}
-function move(dr,dc){
-  ghosts.forEach(absorb);ghosts=[];
-  let moved=false;const used=new Set();
-  for(const t of [...tiles].sort((a,b)=>(b.r*dr+b.c*dc)-(a.r*dr+a.c*dc))){
-    let r=t.r,c=t.c,hit=null;
-    while(true){const nr=r+dr,nc=c+dc;if(nr<0||nr>3||nc<0||nc>3)break;const o=tiles.find(q=>q!==t&&q.r===nr&&q.c===nc);if(o){if(o.val===t.val&&!used.has(o)){hit=o;r=nr;c=nc}break}r=nr;c=nc}
-    if(r===t.r&&c===t.c)continue;
-    moved=true;t.r=r;t.c=c;t.jx=rnd()*16;t.jy=rnd()*16;
-    if(hit){used.add(hit);hit.next=t.val*2;t.to=hit;t.jx=hit.jx;t.jy=hit.jy;tiles.splice(tiles.indexOf(t),1);ghosts.push(t);score+=t.val*2;sfx("merge",t.val*2);if(t.val===1024&&!won){won=true;say("合出 2048 了！可以继续玩。");sfx("win")}}
-  }
-  if(!moved)return;
-  sfx("slide");spawn();sfx("spawn");hud();
-  const val=(r,c)=>{const t=tiles.find(q=>q.r===r&&q.c===c);return t?(t.next||t.val):0};
-  let alive=false;
-  for(let r=0;r<4;r++)for(let c=0;c<4;c++){const v=val(r,c);if(!v||(c<3&&v===val(r,c+1))||(r<3&&v===val(r+1,c)))alive=true}
-  if(!alive){say("没有可走的步了，再来一局吧。");sfx("over")}
-}
+ const bubble=(f,at,v)=>{tone(f,f*1.55,.18,v||.22,"sine",at||0)};
+ if(name==="slide"){bubble(220,0,.14);bubble(260,.09,.10)}
+ else if(name==="merge"){const lv=Math.min(10,Math.log2(val||4)-1),f=240*Math.pow(1.09,lv);
+   bubble(f,0,.26);bubble(f*1.25,.07,.16)}
+ else if(name==="spawn"){bubble(420,0,.08)}
+ else if(name==="win"){ [660,880,1100].forEach((f,i)=>tone(f,f,.3,.16,"sine",i*.14)) }
+ else if(name==="over"){tone(330,220,.45,.12,"sine");tone(262,196,.55,.10,"sine",.16)}
+ else if(name==="reset"){bubble(300,0,.14);bubble(380,.08,.12)}}
 function tick(s,to,k,d,h){s.v+=((to-s.x)*k-s.v*d)*h;s.x+=s.v*h}
 function update(t,h){
   const X=pos(t.c)+t.jx,Y=pos(t.r)+t.jy;
