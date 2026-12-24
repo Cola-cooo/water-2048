@@ -21,7 +21,7 @@ canvas{width:100%;aspect-ratio:1;touch-action:none;margin:14px 0}
 <main>
 <header><div id="score"></div><span><button id="snd" aria-label="音效开关">🔊</button> <button id="new">重新开始</button></span></header>
 <canvas id="c"></canvas>
-<div id="msg" aria-live="polite">滑动屏幕或按方向键</div>
+<div id="msg" aria-live="polite">滑动屏幕</div>
 </main>
 <script>
 const cv=document.getElementById("c"),g=cv.getContext("2d"),S=600,C=S/4,N=28;
@@ -57,7 +57,7 @@ function make(r,c,val){const t={r,c,val,jx:rnd()*16,jy:rnd()*16,seed:Math.random
 function spawn(){const free=[];for(let r=0;r<4;r++)for(let c=0;c<4;c++)if(!tiles.some(t=>t.r===r&&t.c===c))free.push([r,c]);if(free.length){const[r,c]=free[Math.random()*free.length|0];tiles.push(make(r,c,Math.random()<.9?2:4))}}
 function hud(){document.getElementById("score").textContent="得分 "+score}
 function say(t){document.getElementById("msg").textContent=t}
-function reset(){tiles=[];ghosts=[];score=0;won=false;spawn();spawn();hud();say("滑动屏幕或按方向键")}
+function reset(){tiles=[];ghosts=[];score=0;won=false;spawn();spawn();hud();say("滑动屏幕")}
 function absorb(a){const t=a.to;t.val=t.next;t.next=null;t.pop.v+=2.5;for(let i=0;i<N;i++)t.ov[i]+=Math.cos(i*6*Math.PI/N)*130}
 function move(dr,dc){
   ghosts.forEach(absorb);ghosts=[];
@@ -108,11 +108,10 @@ function frame(time){
   g.beginPath();g.roundRect(0,0,S,S,90);g.fill();
   ghosts.forEach(t=>blob(t,time));tiles.forEach(t=>blob(t,time));requestAnimationFrame(frame)
 }
-const KEY={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
-addEventListener("keydown",e=>{if(KEY[e.key]){e.preventDefault();move(...KEY[e.key])}});
 let at=null;
-cv.onpointerdown=e=>{at=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
-cv.onpointerup=e=>{if(!at)return;const x=e.clientX-at[0],y=e.clientY-at[1];at=null;if(Math.max(Math.abs(x),Math.abs(y))<20)return;Math.abs(x)>Math.abs(y)?move(0,Math.sign(x)):move(Math.sign(y),0)};
+document.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;at=[e.clientX,e.clientY]});
+document.addEventListener("pointerup",e=>{if(!at)return;const x=e.clientX-at[0],y=e.clientY-at[1];at=null;if(Math.max(Math.abs(x),Math.abs(y))<20)return;Math.abs(x)>Math.abs(y)?move(0,Math.sign(x)):move(Math.sign(y),0)});
+document.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
 document.getElementById("new").onclick=e=>{reset();sfx("reset");e.target.blur()};
 reset();requestAnimationFrame(frame);
 </script>
